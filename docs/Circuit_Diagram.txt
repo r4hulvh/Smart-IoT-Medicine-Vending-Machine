@@ -1,0 +1,30 @@
+                 +---------------------------+
+                 |          ESP32            |
+                 |  (e.g., NodeMCU-32)       |
+                 |                           |
+                 |  GPIO 16  <--- RX         |
+                 |  GPIO 17  ---> TX         |
+                 |                           |
+                 |  GPIO 26  ---> Laser      |
+                 |  GPIO 34  ---> LDR (ADC)   |
+                 |                           |
+                 |  3.3V  ------------------>|
+                 |  GND   ------------------> Common GND
+                 +---------------------------+
+                           ||    ||
+                           ||    ||
+                           \/    \/
+                 +---------------------------+
+                 |       Arduino Mega        |
+                 |                           |
+                 |  Serial1:                 |
+                 |     TX1 (Pin 18) ---> ESP32 RX (GPIO 16)  |
+                 |     RX1 (Pin 19) <--- ESP32 TX (GPIO 17)  |
+                 |                           |
+                 |  Motor Driver (A4988)     |
+                 |   STEP pins: 2,3,4,5,6,7   |
+                 |   DIR pins : 8,9,10,11,12,13 (set LOW for anticlockwise) |
+                 |                           |
+                 |  Digital Pin 22 ---> Relay (Active Low)  |
+                 |  Onboard LED (Pin 13)     |
+                 +---------------------------+

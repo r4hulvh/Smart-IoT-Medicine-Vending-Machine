@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medicine Vending Machine</title>
+  <style>
+    /* Global Styles */
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: black;
+      color: white;
+      font-family: Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      position: relative;
+    }
+    .screen {
+      display: none;
+      width: 90%;
+      max-width: 400px;
+      margin: auto;
+      text-align: center;
+    }
+    .active {
+      display: block;
+    }
+    input, button {
+      font-size: 16px;
+    }
+    input {
+      width: 80%;
+      padding: 8px;
+      margin: 8px auto;
+      border: none;
+      border-radius: 5px;
+      text-align: center;
+      display: block;
+    }
+    button {
+      width: 80%;
+      padding: 10px;
+      margin: 8px auto;
+      display: block;
+      border: none;
+      border-radius: 5px;
+      background-color: white;
+      color: black;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: gray;
+    }
+    .error {
+      color: red;
+      font-size: 14px;
+      margin-top: 5px;
+    }
+    /* Dashboard Specific */
+    .dashboard-header {
+      position: relative;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .profile-icon {
+      position: absolute;
+      top: 0;
+      right: 0;
+      cursor: pointer;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background-color: white;
+      color: black;
+      line-height: 30px;
+      font-weight: bold;
+    }
+    .medicine-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px;
+      border-bottom: 1px solid #444;
+    }
+    .medicine-name {
+      flex: 1;
+      text-align: left;
+    }
+    .qty-control {
+      display: flex;
+      align-items: center;
+    }
+    .qty-control button {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      font-size: 20px;
+      margin: 0 5px;
+    }
+    .qty-display {
+      min-width: 20px;
+      text-align: center;
+    }
+    /* Unavailable medicines style */
+    .unavailable {
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    /* Selection Type Screen */
+    #selection-type-screen button {
+      width: 80%;
+      margin: 10px auto;
+      display: block;
+    }
+    /* Return Button on Dashboard */
+    #return-btn {
+      background-color: #ddd;
+      color: black;
+    }
+    /* Continue Button */
+    #continue-btn {
+      background-color: white;
+      color: black;
+    }
+    /* Profile Modal (Floating Window) */
+    .profile-modal {
+      display: none;
+      position: fixed;
+      top: 20%;
+      left: 50%;
+      transform: translate(-50%, -20%);
+      background-color: #222;
+      padding: 20px;
+      border-radius: 10px;
+      width: 80%;
+      max-width: 300px;
+      z-index: 10;
+      text-align: center;
+    }
+    .profile-modal h3 {
+      margin-top: 0;
+    }
+    .modal-close {
+      float: right;
+      cursor: pointer;
+      font-weight: bold;
+      background: red;
+      color: white;
+      padding: 2px 6px;
+      border-radius: 3px;
+      border: none;
+    }
+    .logout-btn {
+      background-color: #f00;
+    }
+    /* Dispensing Modal */
+    .dispense-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: rgba(0,0,0,0.8);
+      z-index: 20;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+    }
+    .dispense-modal h2 {
+      margin-bottom: 20px;
+      width: 100%;
+      text-align: center;
+    }
+  </style>
+
+  <!-- Firebase SDK (compat version for simplicity) -->
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div id="login-screen" class="screen active">
+    <input type="tel" id="mobile" placeholder="Mobile Number (10 digits)" maxlength="10">
+    <input type="password" id="pin" placeholder="PIN (4 digits)" maxlength="4">
+    <button onclick="login()">Login</button>
+    <p class="error" id="login-error"></p>
+  </div>
+
+  <!-- Selection Type Screen (Appears after login success) -->
+  <div id="selection-type-screen" class="screen">
+    <h2>Select Medicine Type</h2>
+    <button onclick="selectType('Prescribed')">Prescribed</button>
+    <button onclick="selectType('General')">General</button>
+  </div>
+
+  <!-- Medicine Selection Dashboard -->
+  <div id="dashboard-screen" class="screen">
+    <div class="dashboard-header">
+      <h2>Select Medicine</h2>
+      <div class="profile-icon" onclick="toggleProfile()">P</div>
+    </div>
+    <div id="medicine-list">
+      <!-- Medicines loaded dynamically -->
+    </div>
+    <button id="continue-btn" onclick="continueToBill()">Continue</button>
+    <button id="return-btn" onclick="returnToSelection()">Return</button>
+    <p class="error" id="dashboard-error"></p>
+  </div>
+
+  <!-- Bill Screen -->
+  <div id="bill-screen" class="screen">
+    <h2>Bill Summary</h2>
+    <div id="bill-details">
+      <!-- Bill details appear here -->
+    </div>
+    <button id="confirm-btn" onclick="confirmPurchase()">Confirm Purchase</button>
+    <button onclick="backToDashboard()">Back</button>
+  </div>
+
+  <!-- Profile Modal (Floating) -->
+  <div id="profile-modal" class="profile-modal">
+    <button class="modal-close" onclick="toggleProfile()">X</button>
+    <h3>User Profile</h3>
+    <p id="profile-name"></p>
+    <p id="profile-uhid"></p>
+    <p id="profile-wallet">Wallet: <span id="wallet-amount"></span></p>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Dispensing Modal -->
+  <div id="dispense-modal" class="dispense-modal">
+    <h2 id="dispense-message">Please wait while dispensing completes.<br>Please do not close the app.</h2>
+  </div>
+
+  <script>
+    // Firebase configuration & initialization
+    const firebaseConfig = {
+      // REPLACE WITH YOUR FIREBASE CONFIGURATION
+      apiKey: "YOUR_API_KEY",
+      authDomain: "your-project.firebaseapp.com",
+      projectId: "your-project-id",
+      storageBucket: "your-project.appspot.com",
+      messagingSenderId: "your-sender-id",
+      appId: "your-app-id"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // Global variables for user data, medicine list, selections, total bill, and type selection.
+    let currentUser = {};
+    let medicinesData = [];
+    let selections = {}; // {medicineId: quantity}
+    let currentTotal = 0; // Total bill amount
+    let selectionType = ""; // "Prescribed" or "General"
+
+    // Create WebSocket connection to ESP32 (adjust host if needed)
+    const ws = new WebSocket("ws://esp32.local:81");
+    ws.onopen = () => { console.log("WebSocket connected to ESP32"); };
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.status === "dispenseComplete") {
+        document.getElementById("dispense-message").innerHTML = "Please collect your medicines<br>from the collection point.";
+        // Deduct the total from wallet and update Firebase
+        const newWallet = Number(currentUser.wallet) - currentTotal;
+        currentUser.wallet = newWallet;
+        // Update stock for each dispensed medicine:
+        medicinesData.forEach(med => {
+          if (selections[med.id] > 0) {
+            let newStock = med.stock - selections[med.id];
+            if(newStock < 0) newStock = 0;
+            med.stock = newStock;
+            if(selectionType === "Prescribed"){
+              // In prescribed mode, update the main collection
+              db.collection("medicines").doc(med.id).update({ stock: newStock })
+                .catch(err => console.error("Error updating stock: ", err));
+            } else {
+              db.collection("medicines").doc(med.id).update({ stock: newStock })
+                .catch(err => console.error("Error updating stock: ", err));
+            }
+          }
+        });
+        db.collection("patients").doc(currentUser.mobile).update({ wallet: newWallet })
+          .then(() => {
+            document.getElementById("wallet-amount").innerText = newWallet;
+          })
+          .catch(err => console.error("Error updating wallet: ", err));
+        setTimeout(() => { window.location.reload(); }, 5000);
+      }
+    };
+
+    /* ------------------- LOGIN LOGIC ------------------- */
+    async function login() {
+      const mobile = document.getElementById("mobile").value.trim();
+      const pin = document.getElementById("pin").value.trim();
+      const errorElem = document.getElementById("login-error");
+      errorElem.innerText = "";
+      if (mobile.length !== 10 || isNaN(mobile)) {
+        errorElem.innerText = "Invalid mobile number!";
+        return;
+      }
+      if (pin.length !== 4 || isNaN(pin)) {
+        errorElem.innerText = "Invalid PIN!";
+        return;
+      }
+      try {
+        const userDoc = await db.collection("patients").doc(mobile).get();
+        if (!userDoc.exists) {
+          errorElem.innerText = "User not found!";
+          return;
+        }
+        const userData = userDoc.data();
+        if (userData.pin == pin) {
+          currentUser = userData;
+          currentUser.mobile = mobile;
+          showScreen("selection-type-screen");
+        } else {
+          errorElem.innerText = "Incorrect PIN!";
+        }
+      } catch (err) {
+        errorElem.innerText = "Error connecting to database!";
+        console.error(err);
+      }
+    }
+
+    /* ------------------- SELECTION TYPE LOGIC ------------------- */
+    function selectType(type) {
+      selectionType = type;
+      loadProfile();
+      showScreen("dashboard-screen");
+      loadMedicines();
+    }
+
+    /* ------------------- SCREEN NAVIGATION ------------------- */
+    function showScreen(screenId) {
+      document.querySelectorAll(".screen").forEach(screen => screen.classList.remove("active"));
+      document.getElementById(screenId).classList.add("active");
+    }
+    function returnToSelection() {
+      showScreen("selection-type-screen");
+    }
+
+    /* ------------------- LOAD MEDICINES ------------------- */
+    async function loadMedicines() {
+      const medicineListElem = document.getElementById("medicine-list");
+      medicineListElem.innerHTML = "";
+      medicinesData = [];
+      selections = {};
+      if (selectionType === "Prescribed") {
+        // Load the prescription document from "prescribed" subcollection
+        const prescDoc = await db.collection("patients").doc(currentUser.mobile)
+                              .collection("prescribed").doc("prescription").get();
+        if (!prescDoc.exists) {
+          medicineListElem.innerHTML = "<p>No prescription found.</p>";
+          document.getElementById("continue-btn").style.display = "none";
+          return;
+        }
+        const medNumsStr = prescDoc.data().med_num; // e.g., "1,3,5,7"
+        let medNums = medNumsStr.split(",").map(s => s.trim()).filter(s => s.length > 0);
+        if (medNums.length === 0) {
+          medicineListElem.innerHTML = "<p>No prescription found.</p>";
+          document.getElementById("continue-btn").style.display = "none";
+          return;
+        } else {
+          document.getElementById("continue-btn").style.display = "block";
+        }
+        // For each medicine number, load the corresponding document from the main "medicines" collection
+        for (const medNum of medNums) {
+          const medDoc = await db.collection("medicines").doc(medNum).get();
+          if (medDoc.exists) {
+            const medicine = medDoc.data();
+            medicine.id = medNum;
+            medicinesData.push(medicine);
+            selections[medicine.id] = 0;
+            const row = document.createElement("div");
+            row.className = "medicine-item";
+            // If medicine number above 6 or out of stock, mark as unavailable
+            if (Number(medNum) > 6 || Number(medicine.stock) <= 0) {
+              row.innerHTML = `
+                <div class="medicine-name">${medicine.name} (₹${medicine.price})</div>
+                <div class="qty-control unavailable">Not Available</div>
+              `;
+            } else {
+              row.innerHTML = `
+                <div class="medicine-name">${medicine.name} (₹${medicine.price})</div>
+                <div class="qty-control">
+                  <button onclick="updateQty('${medicine.id}', -1)">−</button>
+                  <div id="qty-${medicine.id}" class="qty-display">0</div>
+                  <button onclick="updateQty('${medicine.id}', 1)">+</button>
+                </div>
+              `;
+            }
+            medicineListElem.appendChild(row);
+          }
+        }
+      } else {
+        // General mode: load from main collection "medicines" with id <= 6
+        document.getElementById("continue-btn").style.display = "block";
+        const snapshot = await db.collection("medicines").get();
+        snapshot.forEach(doc => {
+          if (Number(doc.id) > 6) return;
+          const medicine = doc.data();
+          medicine.id = doc.id;
+          medicinesData.push(medicine);
+          selections[medicine.id] = 0;
+          const row = document.createElement("div");
+          row.className = "medicine-item";
+          if (Number(medicine.stock) <= 0) {
+            row.innerHTML = `
+              <div class="medicine-name">${medicine.name} (₹${medicine.price})</div>
+              <div class="qty-control unavailable">Not Available</div>
+            `;
+          } else {
+            row.innerHTML = `
+              <div class="medicine-name">${medicine.name} (₹${medicine.price})</div>
+              <div class="qty-control">
+                <button onclick="updateQty('${medicine.id}', -1)">−</button>
+                <div id="qty-${medicine.id}" class="qty-display">0</div>
+                <button onclick="updateQty('${medicine.id}', 1)">+</button>
+              </div>
+            `;
+          }
+          medicineListElem.appendChild(row);
+        });
+      }
+    }
+
+    function updateQty(medId, delta) {
+      let current = selections[medId];
+      current += delta;
+      if (current < 0) current = 0;
+      if (current > 2) current = 2;
+      selections[medId] = current;
+      document.getElementById("qty-" + medId).innerText = current;
+    }
+
+    /* ------------------- PROFILE MODAL ------------------- */
+    function loadProfile() {
+      document.getElementById("profile-name").innerText = "Name: " + currentUser.name;
+      document.getElementById("profile-uhid").innerText = "UHID: " + currentUser.UHID;
+      document.getElementById("wallet-amount").innerText = currentUser.wallet;
+    }
+    function toggleProfile() {
+      const modal = document.getElementById("profile-modal");
+      modal.style.display = (modal.style.display === "block") ? "none" : "block";
+    }
+    function logout() {
+      window.location.reload();
+    }
+
+    /* ------------------- BILL LOGIC & DISPENSING ------------------- */
+    function continueToBill() {
+      const billDetailsElem = document.getElementById("bill-details");
+      billDetailsElem.innerHTML = "";
+      currentTotal = 0;
+      for (const med of medicinesData) {
+        // In Prescribed mode, only consider medicines with id <= 6
+        if (selectionType === "Prescribed" && Number(med.id) > 6) continue;
+        const qty = selections[med.id];
+        if (qty > 0) {
+          // Check if selected quantity exceeds available stock
+          if (qty > Number(med.stock)) {
+            document.getElementById("dispense-modal").style.display = "flex";
+            document.getElementById("dispense-message").innerHTML = `Low stock for ${med.name}!<br>Please return to dashboard.`;
+            setTimeout(() => { 
+              document.getElementById("dispense-modal").style.display = "none";
+              showScreen("dashboard-screen");
+            }, 3000);
+            return;
+          }
+          const itemTotal = med.price * qty;
+          currentTotal += itemTotal;
+          const itemRow = document.createElement("p");
+          itemRow.innerHTML = `${med.name}: Qty ${qty}<br>₹${med.price} x ${qty} = ₹${itemTotal}`;
+          billDetailsElem.appendChild(itemRow);
+        }
+      }
+      const totalRow = document.createElement("h3");
+      totalRow.innerHTML = `Total: ₹${currentTotal}`;
+      billDetailsElem.appendChild(totalRow);
+      showScreen("bill-screen");
+    }
+    function backToDashboard() {
+      showScreen("dashboard-screen");
+    }
+
+    // On Confirm Purchase, check wallet balance; if insufficient, show warning; otherwise, show dispensing modal and send command via WebSocket.
+    function confirmPurchase() {
+      if (Number(currentUser.wallet) < currentTotal) {
+        document.getElementById("dispense-modal").style.display = "flex";
+        document.getElementById("dispense-message").innerHTML = "Insufficient funds in wallet!<br>Please return to dashboard.";
+        setTimeout(() => { 
+          document.getElementById("dispense-modal").style.display = "none";
+          showScreen("dashboard-screen");
+        }, 3000);
+        return;
+      }
+      document.getElementById("dispense-modal").style.display = "flex";
+      document.getElementById("dispense-message").innerHTML = "Please wait while dispensing completes.<br>Please do not close the app.";
+      const dispenseData = {
+        command: "dispense",
+        selections: selections
+      };
+      ws.send(JSON.stringify(dispenseData));
+    }
+  </script>
+
+</body>
+</html>
