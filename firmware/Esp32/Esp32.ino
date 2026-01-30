@@ -154,7 +154,7 @@ void processDispenseQueue() {
           delay(500);
           // Now wait until the laser beam is restored (LDR value rises above
           // threshold)
-          while (analogRead(ldrPin) < LDR_THRESHOLD) {
+          while (analogRead(ldrPin) > LDR_THRESHOLD) {
             delay(20);
           }
         }
